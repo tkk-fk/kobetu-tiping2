@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<title>個別タイピング</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#ffffff; --ink:#111827; --muted:#6b7280;
+    --accent:#0ea5e9; --accent-ink:#ffffff;
+    --radius:22px; --gap:14px; --shadow:0 10px 30px rgba(0,0,0,.08);
+    --btn-h: clamp(56px, 9vh, 72px);
+    --maxw: 980px; --focus:#94d9f7;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif;
+    display:flex; align-items:center; justify-content:center; min-height:100vh;
+    user-select:none; transition:background-color .1s ease;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    touch-action: manipulation;
+  }
+  body.error{ background:#ffe6e6; } /* 眩しくない赤 */
+
+  .container{
+    width:min(94vw,var(--maxw)); background:var(--card); border-radius:24px;
+    box-shadow:var(--shadow); padding:clamp(12px, 3vw, 28px);
+  }
+  .screen{ display:none } .screen.active{ display:block }
+
+  h1{
+    margin:0 0 6px; font-size:clamp(22px,4.5vw,36px); letter-spacing:.02em; text-align:center;
+  }
+  .subtitle{
+    margin: 0 0 14px; text-align:center; color:var(--muted);
+    font-size:clamp(14px,2.6vw,18px);
+  }
+
+  .setting-group{ margin:clamp(10px,2.4vh,18px) 0; }
+  .label{
+    display:block; margin-bottom:8px; font-weight:800;
+    font-size:clamp(16px,3.6vw,20px);
+  }
+
+  textarea{
+    width:100%; min-height:clamp(120px,26vh,200px);
+    border:2px solid #d1d5db; border-radius:18px; padding:16px;
+    background:#fff; color:var(--ink);
+    font-size:clamp(18px,4.2vw,22px);
+    font-family:"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif;
+    resize:vertical; user-select:text;
+  }
+
+  .row{ display:flex; gap:12px; flex-wrap:wrap; }
+  .btn{
+    flex:1 1 280px; min-height:var(--btn-h);
+    border:none; border-radius:18px; background:var(--accent); color:var(--accent-ink);
+    font-weight:900; font-size:clamp(18px,4.2vw,24px); cursor:pointer; padding:12px 16px;
+  }
+  .btn.alt{ background:#eef2f7; color:#0f172a; border:2px solid #cbd5e1; }
+  .btn:disabled{ opacity:.55; cursor:not-allowed }
+  .btn:active{ transform: translateY(1px) }
+
+  /* ターゲット表示（改行保持） */
+  #target{
+    white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere;
+    font-size:clamp(22px,6.5vw,42px); line-height:1.4; text-align:left;
+    border:2px dashed #d1d5db; border-radius:18px; padding:16px; background:#fafafa;
+  }
+  #target .typed{ color:#111827; font-weight:900; }
+  #target .untyped{ color:#374151; opacity:.7; }
+
+  /* 入力欄（視認できる大きめIMEフィールド） */
+  #typing{
+    width:100%; min-height:clamp(80px,18vh,140px);
+    border:2px solid #cbd5e1; border-radius:18px; padding:14px 16px;
+    font-size:clamp(18px,4.5vw,24px);
+    background:#fff; color:#111827; user-select:text;
+  }
+  #typing:focus{ outline:3px solid var(--focus); outline-offset:3px; }
+
+  /* 結果オーバーレイ */
+  .cele{ position:fixed; inset:0; display:none; place-items:center;
+    background:rgba(0,0,0,.28); z-index:100; padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .cele.show{ display:grid }
+  .cele-box{
+    width:min(92vw, 760px); background:#fff; color:#111; border-radius:22px; padding:22px;
+    box-shadow:0 14px 44px rgba(0,0,0,.18); text-align:center;
+  }
+  .cele-box h2{ margin:0 0 8px; font-size:clamp(26px,6.4vw,46px); color:var(--accent) }
+  .cele-box p{ margin:6px 0 16px; color:#374151; font-size:clamp(16px,3.8vw,20px) }
+  .confetti{ position:fixed; inset:0; pointer-events:none; z-index:110; overflow:hidden }
+  .confetti i{ position:absolute; width:12px; height:16px; border-radius:3px; opacity:.95; animation:fall linear forwards }
+  @keyframes fall{ to{ transform: translateY(105vh) rotate(540deg) } }
+</style>
+</head>
+<body>
+  <div class="container">
+    <!-- 設定 -->
+    <div id="setting-screen" class="screen active">
+      <h1>個別タイピング</h1>
+      <p class="subtitle">ヒントなし／漢字まじりOK。文章をそのまま打ちます。</p>
+
+      <div class="setting-group">
+        <label for="prompt" class="label">おだい（文章を入れてください）</label>
+        <textarea id="prompt" placeholder="例）朝起きてジョギングをしてから、シャワーを浴びる。&#10;※漢字・かな・記号・改行OK"></textarea>
+      </div>
+
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="start">スタート ▶︎</button>
+      </div>
+    </div>
+
+    <!-- ゲーム -->
+    <div id="game-screen" class="screen">
+      <div id="target" aria-live="polite">
+        <span class="typed"></span><span class="untyped"></span>
+      </div>
+      <div class="setting-group" style="margin-top:12px">
+        <label for="typing" class="label">入力（そのまま打つ）</label>
+        <textarea id="typing" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+          placeholder="ここに入力します（日本語IMEで漢字変換OK）"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn alt" id="back">せってい に もどる</button>
+      </div>
+    </div>
+
+    <!-- 結果画面（画面要素は使わず、オーバーレイ表示） -->
+    <div id="result-screen" class="screen" aria-hidden="true"></div>
+  </div>
+
+  <!-- おめでとうオーバーレイ -->
+  <div class="cele" id="cele" aria-modal="true" role="dialog" aria-label="おめでとう">
+    <div class="cele-box">
+      <h2>おめでとう！🎉</h2>
+      <p>ぜんぶ タイプ できました。</p>
+      <div class="row">
+        <button class="btn" id="again">もう いちど</button>
+        <button class="btn alt" id="toSetting">せってい に もどる</button>
+      </div>
+    </div>
+  </div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+<script>
+  // ====== 要素 ======
+  const settingScreen = document.getElementById('setting-screen');
+  const gameScreen    = document.getElementById('game-screen');
+  const resultScreen  = document.getElementById('result-screen');
+
+  const startBtn = document.getElementById('start');
+  const backBtn  = document.getElementById('back');
+  const againBtn = document.getElementById('again');
+  const toSettingBtn = document.getElementById('toSetting');
+
+  const promptTA = document.getElementById('prompt');
+  const typingTA = document.getElementById('typing');
+
+  const targetBox = document.getElementById('target');
+  const spanTyped = targetBox.querySelector('.typed');
+  const spanRest  = targetBox.querySelector('.untyped');
+
+  const cele = document.getElementById('cele');
+  const confettiWrap = document.getElementById('confetti');
+
+  // ====== 状態 ======
+  let targetOriginal = "";   // 表示用テキスト（そのまま）
+  let targetNorm = "";       // 比較用（NFKC）
+  let cumNorm = [];          // 原文→正規化の累積長マップ（i文字目までに相当する正規化長）
+  let acceptedNormLen = 0;   // 受理済み（正規化の長さ）
+  let composing = false;     // IME合成中フラグ
+
+  // 正規化（半角/全角、全角英数・スペース等を統一）
+  const normalize = (s) => (s || "").normalize('NFKC');
+
+  // 原文から累積マップを作成：cumNorm[i] = 原文の先頭から i 文字分を NFKC した長さ
+  function buildCumNormMap(src) {
+    const cum = [0];
+    for (const ch of src) {
+      cum.push(cum[cum.length - 1] + normalize(ch).length);
+    }
+    return cum; // 長さ = src.length + 1
+  }
+
+  // 正規化長 k に対応する「原文の何文字目まで確定したか」を二分探索で求める
+  function origCountFromNormLen(k) {
+    let lo = 0, hi = cumNorm.length - 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi + 1) / 2);
+      if (cumNorm[mid] <= k) lo = mid; else hi = mid - 1;
+    }
+    return lo; // 原文の確定文字数
+  }
+
+  // 画面切替
+  function switchScreen(which){
+    settingScreen.classList.remove('active');
+    gameScreen.classList.remove('active');
+    resultScreen.classList.remove('active');
+    cele.classList.remove('show');
+    if(which==='setting') settingScreen.classList.add('active');
+    if(which==='game')    gameScreen.classList.add('active');
+    if(which==='result')  resultScreen.classList.add('active');
+  }
+
+  // ターゲット表示を更新
+  function renderTarget(){
+    const okCount = origCountFromNormLen(acceptedNormLen);
+    spanTyped.textContent = targetOriginal.slice(0, okCount);
+    spanRest.textContent  = targetOriginal.slice(okCount);
+  }
+
+  // ミス演出
+  function flashError(){
+    document.body.classList.add('error');
+    setTimeout(()=> document.body.classList.remove('error'), 110);
+  }
+
+  // 完了
+  function finish(){
+    switchScreen('result');
+    showConfetti();
+  }
+  function showConfetti(){
+    cele.classList.add('show');
+    const colors=["#0ea5e9","#22c55e","#f59e0b","#ef4444","#8b5cf6","#facc15"], N=80;
+    confettiWrap.innerHTML="";
+    for(let i=0;i<N;i++){
+      const p=document.createElement('i');
+      const left=Math.random()*100, delay=Math.random()*0.25, dur=1.6+Math.random()*1.2, size=10+Math.random()*12;
+      p.style.left=left+"vw"; p.style.top="-8vh"; p.style.width=size+"px"; p.style.height=(size*0.66)+"px";
+      p.style.background=colors[i%colors.length]; p.style.transform=`translateY(0) rotate(${Math.random()*180}deg)`;
+      p.style.animationDuration=dur+"s"; p.style.animationDelay=delay+"s"; confettiWrap.appendChild(p);
+    }
+  }
+
+  // ====== 入力処理（IME配慮） ======
+  typingTA.addEventListener('compositionstart', ()=> { composing = true; });
+  typingTA.addEventListener('compositionend', ()=> {
+    composing = false;
+    evaluateInput();
+  });
+  typingTA.addEventListener('input', (e)=>{
+    // 合成中は判定しない（確定後にまとめて判定）
+    if (!composing) evaluateInput();
+  });
+
+  function evaluateInput(){
+    const typed = typingTA.value;
+    const typedNorm = normalize(typed);
+
+    // prefix判定
+    if (targetNorm.startsWith(typedNorm)) {
+      acceptedNormLen = typedNorm.length;
+      renderTarget();
+
+      // 完了チェック
+      if (acceptedNormLen === targetNorm.length) {
+        // 入力欄はそのまま、演出へ
+        setTimeout(finish, 60);
+      }
+    } else {
+      // 誤り：入力欄を「受理済みの正しいテキスト」に戻す（ズレ防止）
+      flashError();
+      const okCount = origCountFromNormLen(acceptedNormLen);
+      const fix = targetOriginal.slice(0, okCount);
+      if (typingTA.value !== fix) {
+        typingTA.value = fix;
+        // キャレットを末尾へ
+        typingTA.selectionStart = typingTA.selectionEnd = typingTA.value.length;
+      }
+    }
+  }
+
+  // ====== ボタン動作 ======
+  startBtn.addEventListener('click', ()=>{
+    const text = (promptTA.value || "").trim();
+    if (!text) {
+      alert("おだい（文章）を入力してください。");
+      return;
+    }
+    targetOriginal = text;
+    targetNorm = normalize(text);
+    cumNorm = buildCumNormMap(targetOriginal);
+    acceptedNormLen = 0;
+
+    // 表示初期化
+    spanTyped.textContent = "";
+    spanRest.textContent  = targetOriginal;
+
+    // 画面遷移 & フォーカス
+    switchScreen('game');
+    setTimeout(()=> {
+      typingTA.value = "";
+      typingTA.focus();
+      typingTA.scrollIntoView({block:'center', behavior:'smooth'});
+    }, 0);
+  });
+
+  backBtn.addEventListener('click', ()=>{
+    typingTA.blur();
+    switchScreen('setting');
+  });
+
+  againBtn.addEventListener('click', ()=>{
+    cele.classList.remove('show'); confettiWrap.innerHTML="";
+    acceptedNormLen = 0;
+    spanTyped.textContent = "";
+    spanRest.textContent  = targetOriginal;
+    switchScreen('game');
+    setTimeout(()=> { typingTA.value=""; typingTA.focus(); }, 0);
+  });
+
+  toSettingBtn.addEventListener('click', ()=>{
+    cele.classList.remove('show'); confettiWrap.innerHTML="";
+    switchScreen('setting');
+  });
+
+  // 初期
+  (function init(){
+  })();
+</script>
+</body>
+</html>
